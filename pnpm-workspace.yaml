@@ -16,3 +16,7 @@ overrides:
   # GHSA-p4f5-76q4-ffq7. Vitest still accepts vite 7.3.7. Pin both peer ranges to 7.3.8.
   "vite@^6.4.0 || ^7.0.0 || ^8.0.0": "7.3.8"
   "vite@^6.0.0 || ^7.0.0 || ^8.0.0": "7.3.8"
+  # GHSA-37g9-w4hg-h9qr. miniflare pins ws to 8.21.0.
+  # No parent release allows 8.23.0. This pin selects the fixed release.
+  # ws 8.23.1 is still inside the 7-day cooldown, so the pin stays exact.
+  "miniflare>ws": "8.23.0"
