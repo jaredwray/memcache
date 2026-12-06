@@ -29,10 +29,106 @@ persist_shim_path() {
 # refuse to run until Safe Chain's setup-ci replaces them.
 if [[ -n "${CLAUDE_ENV_FILE:-}" ]]; then
   mkdir -p "$SAFE_CHAIN_SHIMS"
-  for cmd in npm npx pnpm pnpx; do
+  for cmd in npm npx pnpm pnpx pip pip3 pipx uv uvx poetry pdm; do
     if [[ ! -e "${SAFE_CHAIN_SHIMS}/${cmd}" ]]; then
       printf '#!/bin/sh\necho "error: Safe Chain is not set up, so %s is blocked; run bash ./scripts/setup-cloud-environment.sh" >&2\nexit 1\n' \
         "$cmd" > "${SAFE_CHAIN_SHIMS}/${cmd}"
+      chmod +x "${SAFE_CHAIN_SHIMS}/${cmd}"
+    fi
+  done
+  # `python -m pip` never reaches the pip stub, so python and python3 get one that runs Python
+  # but refuses a package manager run as a module.
+  python_stub=$(cat <<'STUB'
+#!/usr/bin/env bash
+shims="__SHIMS__"
+blocked() {
+  echo "error: Safe Chain is not set up, so __CMD__ -m $1 is blocked; run bash ./scripts/setup-cloud-environment.sh" >&2
+  exit 1
+}
+# Python joins short options. -Ompip is -O -m pip. -Om pip keeps the module
+# name in the next argument, so a pattern that matches any m blocks real tools.
+prev=""
+scan_cluster() {
+  local arg="$1" i c rest
+  # A long option is not a short-option cluster. The letter c in
+  # --check-hash-based-pycs must not end the scan before a later -m pip.
+  case "$arg" in
+    --check-hash-based-pycs)
+      prev="-X"
+      return 0
+      ;;
+    --check-hash-based-pycs=* | --*)
+      return 1
+      ;;
+  esac
+  i=1
+  while [[ $i -lt ${#arg} ]]; do
+    c="${arg:i:1}"
+    rest="${arg:i+1}"
+    case "$c" in
+      m)
+        if [[ -n "$rest" ]]; then
+          case "${rest%%.*}" in
+            pip | pipx | uv | poetry | pdm) blocked "$rest" ;;
+          esac
+          return 2
+        fi
+        prev="-m"
+        return 0
+        ;;
+      W | X)
+        if [[ -z "$rest" ]]; then
+          prev="-$c"
+          return 0
+        fi
+        return 1
+        ;;
+      c)
+        return 2
+        ;;
+    esac
+    i=$((i + 1))
+  done
+  return 1
+}
+for arg in "$@"; do
+  case "$prev" in
+    -m)
+      case "${arg%%.*}" in pip | pipx | uv | poetry | pdm) blocked "$arg" ;; esac
+      break
+      ;;
+    -W | -X)
+      prev=""
+      continue
+      ;;
+  esac
+  case "$arg" in
+    -- | - | -c | -c?*)
+      break
+      ;;
+    -*)
+      scan_cluster "$arg"
+      if [[ $? -eq 2 ]]; then
+        break
+      fi
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+real=$(PATH="${PATH//"$shims":/}"; command -v __CMD__)
+if [[ -z "$real" || "$real" == "$shims/__CMD__" ]]; then
+  echo "error: could not find __CMD__ outside the Safe Chain shims" >&2
+  exit 1
+fi
+exec "$real" "$@"
+STUB
+  )
+  python_stub=${python_stub//__SHIMS__/$SAFE_CHAIN_SHIMS}
+  for cmd in python python3; do
+    if [[ ! -e "${SAFE_CHAIN_SHIMS}/${cmd}" ]]; then
+      printf '%s\n' "${python_stub//__CMD__/$cmd}" > "${SAFE_CHAIN_SHIMS}/${cmd}"
       chmod +x "${SAFE_CHAIN_SHIMS}/${cmd}"
     fi
   done
