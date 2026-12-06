@@ -50,6 +50,17 @@ blocked() {
 prev=""
 scan_cluster() {
   local arg="$1" i c rest
+  # A long option is not a short-option cluster. The letter c in
+  # --check-hash-based-pycs must not end the scan before a later -m pip.
+  case "$arg" in
+    --check-hash-based-pycs)
+      prev="-X"
+      return 0
+      ;;
+    --check-hash-based-pycs=* | --*)
+      return 1
+      ;;
+  esac
   i=1
   while [[ $i -lt ${#arg} ]]; do
     c="${arg:i:1}"
