@@ -1,6 +1,6 @@
 services:
   memcached1:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-1
     ports:
       - "11211:11211"
@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
 
   memcached2:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-2
     ports:
       - "11212:11211"
@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
 
   memcached3:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-3
     ports:
       - "11213:11211"
@@ -27,7 +27,7 @@ services:
   # in parallel against memcached1, so flushing it can wipe keys that other
   # tests are in the middle of using.
   memcached-flush:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-flush
     ports:
       - "11214:11211"
@@ -38,7 +38,7 @@ services:
   # constraints: TLS mandatory, ascii protocol only, no UDP. Certs are
   # checked in (test-only); regenerate via test/certs/make-certs.sh.
   memcached-tls:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-tls
     ports:
       - "21211:11211"
@@ -51,7 +51,7 @@ services:
   # test:services:start; use `pnpm benchmark:services:start`. They run without
   # -vv (per-command logging caps throughput) and with -I 32m for large values.
   memcached-bench:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-bench
     profiles: ["bench"]
     ports:
@@ -60,7 +60,7 @@ services:
     restart: unless-stopped
 
   memcached-bench-tls:
-    image: memcached:1.6.45@sha256:75c93cc91e76853da7c029e74d6e8dbd44774dd3713c93be8cd1971ad26120a4
+    image: memcached:1.6.45@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923
     container_name: memcached-server-bench-tls
     profiles: ["bench"]
     ports:
