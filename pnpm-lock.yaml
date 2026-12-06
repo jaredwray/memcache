@@ -164,7 +164,6 @@ settings:
 
 overrides:
   undici@7: 8.12.3
-  vite@^6.4.0 || ^7.0.0 || ^8.0.0: 7.3.8
   vite@^6.0.0 || ^7.0.0 || ^8.0.0: 7.3.8
   miniflare>ws: 8.23.0
 
