@@ -15,5 +15,5 @@ overrides:
   "undici@7": "8.12.3"
   # GHSA-37g9-w4hg-h9qr. miniflare pins ws to 8.21.0.
   # No parent release allows 8.23.0. This pin selects the fixed release.
-  # ws 8.23.1 is still inside the 7-day cooldown, so the pin stays exact.
-  "miniflare>ws": "8.23.0"
+  # ws 8.23.1 passes the 7-day gate.
+  "miniflare>ws": "8.23.1"
