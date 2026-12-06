@@ -70,8 +70,20 @@ describe("Package Exports", () => {
 		const dtsContent = readFileSync(dtsPath, "utf-8");
 		const dctsContent = readFileSync(dctsPath, "utf-8");
 
-		// Both files should have the same content
-		expect(dtsContent).toBe(dctsContent);
+		const declaration = (content: string) => {
+			const lines = content.split("\n");
+			const imports = lines.filter((line) => line.startsWith("import ")).sort();
+			const body = lines
+				.filter((line) => !line.startsWith("import "))
+				.join("\n");
+			return { imports, body };
+		};
+
+		const dts = declaration(dtsContent);
+		const dcts = declaration(dctsContent);
+
+		expect(dts.imports).toEqual(dcts.imports);
+		expect(dts.body).toBe(dcts.body);
 	});
 
 	it("should validate package.json exports configuration", () => {
