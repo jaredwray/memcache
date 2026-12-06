@@ -1035,6 +1035,85 @@ describe("Memcache", () => {
 				await customClient.disconnect();
 			}
 		});
+
+		it("should round-trip a key longer than 255 characters against memcached under its djb2 Hashery wire key", async () => {
+			const customClient = new Memcache({ hashLargeKey: true });
+			const plain = new Memcache();
+			const longKey = `${generateKey("over255")}${"x".repeat(256)}`;
+			const wireKey = new Hashery().toHashSync(longKey);
+			const value = generateValue();
+
+			expect(longKey.length).toBeGreaterThan(255);
+			expect(customClient.hashery.defaultAlgorithmSync).toBe("djb2");
+			expect(customClient.resolveKey(longKey)).toBe(wireKey);
+
+			try {
+				expect(await customClient.set(longKey, value)).toBe(true);
+				expect(await customClient.get(longKey)).toBe(value);
+				expect((await customClient.gets([longKey])).get(longKey)).toBe(value);
+				expect(await plain.get(wireKey)).toBe(value);
+				expect(await customClient.delete(longKey)).toBe(true);
+				expect(await plain.get(wireKey)).toBeUndefined();
+			} finally {
+				await plain.delete(wireKey);
+				await customClient.disconnect();
+				await plain.disconnect();
+			}
+		});
+
+		it("should resolve keys longer than 255 characters across add, replace, append, prepend, incr, decr, touch, and cas against memcached", async () => {
+			const customClient = new Memcache({ hashLargeKey: true });
+			const plain = new Memcache();
+			const textKey = `${generateKey("over255-text")}${"y".repeat(256)}`;
+			const countKey = `${generateKey("over255-count")}${"z".repeat(256)}`;
+			const textWire = new Hashery().toHashSync(textKey);
+			const countWire = new Hashery().toHashSync(countKey);
+
+			const casToken = async (wireKey: string): Promise<string> => {
+				const socket = createConnection(11211, "localhost");
+				socket.write(`gets ${wireKey}\r\n`);
+				let response = "";
+				for await (const chunk of socket) {
+					response += chunk;
+					if (response.endsWith("END\r\n")) {
+						break;
+					}
+				}
+				socket.destroy();
+				return response.split("\r\n")[0].split(" ")[4];
+			};
+
+			try {
+				expect(textKey.length).toBeGreaterThan(255);
+				expect(countKey.length).toBeGreaterThan(255);
+
+				expect(await customClient.add(textKey, "base")).toBe(true);
+				expect(await plain.get(textWire)).toBe("base");
+				expect(await customClient.replace(textKey, "next")).toBe(true);
+				expect(await plain.get(textWire)).toBe("next");
+				expect(await customClient.append(textKey, "!")).toBe(true);
+				expect(await plain.get(textWire)).toBe("next!");
+				expect(await customClient.prepend(textKey, "pre-")).toBe(true);
+				expect(await plain.get(textWire)).toBe("pre-next!");
+				expect(await customClient.touch(textKey, 60)).toBe(true);
+				expect(
+					await customClient.cas(textKey, "final", await casToken(textWire)),
+				).toBe(true);
+				expect(await customClient.get(textKey)).toBe("final");
+				expect(await plain.get(textWire)).toBe("final");
+
+				expect(await customClient.add(countKey, "10")).toBe(true);
+				expect(await customClient.incr(countKey, 2)).toBe(12);
+				expect(await customClient.decr(countKey, 3)).toBe(9);
+				// Memcached keeps a space when a counter shrinks.
+				expect((await plain.get(countWire))?.trim()).toBe("9");
+			} finally {
+				await plain.delete(textWire);
+				await plain.delete(countWire);
+				await customClient.disconnect();
+				await plain.disconnect();
+			}
+		});
 	});
 
 	describe("Value Validation", () => {
