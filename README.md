@@ -220,7 +220,7 @@ const client = new Memcache({
 - `retryOnlyIdempotent?: boolean` - Only retry commands marked as idempotent (default: true)
 - `sasl?: SASLCredentials` - SASL PLAIN credentials for all nodes (see [SASL Authentication](#sasl-authentication))
 - `lazyConnect?: boolean` - When `true`, nodes will not connect until the first command is executed. When `false`, nodes connect eagerly during construction (default: true)
-- `maxKeySize?: number` - Maximum allowed key size in characters (default: 250, memcache protocol max)
+- `maxKeySize?: number` - Maximum allowed key size in UTF-8 bytes (default: 250, memcache protocol max)
 - `maxValueSize?: number` - Maximum allowed value size in bytes (default: 1048576, memcached default)
 - `maxExpiration?: number` - Maximum allowed expiration in seconds (default: 2592000, memcached's 30-day relative-time boundary). Values above this throw. `0` (no expiration) is always allowed. Raise this if you need to pass absolute Unix timestamps as expirations.
 - `hashLargeKey?: boolean | Hashery` - When `true`, keys longer than `maxKeySize` are deterministically hashed via [`hashery`](https://github.com/jaredwray/hashery) (djb2 sync by default) before being sent to the server, instead of throwing. Pass a configured `Hashery` instance (e.g. `new Hashery({ defaultAlgorithmSync: 'fnv1' })`) to choose a different sync algorithm or plug in custom providers. When `false`, oversized keys throw a validation error (default: false). Note: hashing is one-way and can collide; two distinct long keys could map to the same hashed key.
@@ -263,7 +263,7 @@ Get or set the backoff function for calculating retry delays.
 Get or set whether retries are restricted to idempotent commands only (default: true).
 
 ### `maxKeySize: number`
-Get or set the maximum allowed key size in characters (default: 250). Memcache protocol max is 250.
+Get or set the maximum allowed key size in UTF-8 bytes (default: 250). The memcache protocol limit is 250 bytes.
 
 ### `maxValueSize: number`
 Get or set the maximum allowed value size in bytes (default: 1048576). Writes (`set`, `add`, `replace`, `append`, `prepend`, `cas`) throw when the encoded value exceeds this limit. Raise it if your memcached server is started with a larger `-I` item size.
@@ -334,7 +334,7 @@ Add a new node to the cluster. Throws error if node already exists.
 Remove a node from the cluster.
 
 ### `getNodesByKey(key: string): Promise<MemcacheNode[]>`
-Get the nodes for a given key using consistent hashing. Automatically connects to nodes if not already connected. With `maxPendingCommands` set, a call waiting for a node's connection counts toward that node's limit and, past it, rejects at once.
+Get the nodes for a given key using consistent hashing. Automatically connects to nodes if not already connected. When `hashLargeKey` is true, this method resolves the key before node lookup. With `maxPendingCommands` set, a call waiting for a node's connection counts toward that node's limit and, past it, rejects at once.
 
 ### `parseUri(uri: string): { host: string; port: number; secure?: boolean }`
 Parse a URI string into host and port. Supports formats:
@@ -409,11 +409,11 @@ Get the Memcache server version from all nodes. Returns a Map of node IDs to ver
 ### `validateKey(key: string): void`
 Validates a Memcache key according to protocol requirements. Throws error if:
 - Key is empty
-- Key exceeds 250 characters
+- Key exceeds `maxKeySize` characters or UTF-8 bytes (default: 250)
 - Key contains spaces, newlines, or null characters
 
 ### `resolveKey(key: string): string`
-Returns the key that will actually be sent to memcache. When [`hashLargeKey`](#hashlargekey-boolean) is `true` and the key length exceeds `maxKeySize`, returns a short hex digest produced by the configured [`hashery`](#hashery-hashery) instance (djb2 by default — 8 hex chars). Otherwise returns the original key unchanged. Called automatically before `validateKey` in every command, so calling it manually is only needed when you want to inspect the on-wire key.
+Returns the key that will actually be sent to memcache. When [`hashLargeKey`](#hashlargekey-boolean) is `true` and the UTF-8 byte length of the key exceeds `maxKeySize`, returns a short hex digest produced by the configured [`hashery`](#hashery-hashery) instance (djb2 by default — 8 hex chars). Otherwise returns the original key unchanged. Called automatically before `validateKey` in every command, so calling it manually is only needed when you want to inspect the on-wire key.
 
 ## Helper Functions
 
