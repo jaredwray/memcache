@@ -45,7 +45,41 @@ blocked() {
   echo "error: Safe Chain is not set up, so __CMD__ -m $1 is blocked; run bash ./scripts/setup-cloud-environment.sh" >&2
   exit 1
 }
+# Python joins short options. -Ompip is -O -m pip. -Om pip keeps the module
+# name in the next argument, so a pattern that matches any m blocks real tools.
 prev=""
+scan_cluster() {
+  local arg="$1" i c rest
+  i=1
+  while [[ $i -lt ${#arg} ]]; do
+    c="${arg:i:1}"
+    rest="${arg:i+1}"
+    case "$c" in
+      m)
+        if [[ -n "$rest" ]]; then
+          case "${rest%%.*}" in
+            pip | pipx | uv | poetry | pdm) blocked "$rest" ;;
+          esac
+          return 2
+        fi
+        prev="-m"
+        return 0
+        ;;
+      W | X)
+        if [[ -z "$rest" ]]; then
+          prev="-$c"
+          return 0
+        fi
+        return 1
+        ;;
+      c)
+        return 2
+        ;;
+    esac
+    i=$((i + 1))
+  done
+  return 1
+}
 for arg in "$@"; do
   case "$prev" in
     -m)
@@ -58,16 +92,18 @@ for arg in "$@"; do
       ;;
   esac
   case "$arg" in
-    -m?*)
-      module="${arg#-m}"
-      case "${module%%.*}" in pip | pipx | uv | poetry | pdm) blocked "$module" ;; esac
+    -- | - | -c | -c?*)
       break
       ;;
-    -m | -[!-]*m) prev="-m" ;;
-    -W | -X) prev="$arg" ;;
-    -c | --) break ;;
-    -*) prev="" ;;
-    *) break ;;
+    -*)
+      scan_cluster "$arg"
+      if [[ $? -eq 2 ]]; then
+        break
+      fi
+      ;;
+    *)
+      break
+      ;;
   esac
 done
 real=$(PATH="${PATH//"$shims":/}"; command -v __CMD__)
