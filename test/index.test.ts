@@ -1,4 +1,5 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: test file
+import { createRequire } from "node:module";
 import {
 	type AddressInfo,
 	createConnection,
@@ -1004,6 +1005,21 @@ describe("Memcache", () => {
 				c.hashery = replacement;
 				expect(c.hashery).toBe(replacement);
 			});
+
+			it("accepts a Hashery instance loaded through CommonJS", () => {
+				const require = createRequire(import.meta.url);
+				const { Hashery: CjsHashery } = require("hashery") as {
+					Hashery: typeof Hashery;
+				};
+				const cjsHashery = new CjsHashery({ defaultAlgorithmSync: "fnv1" });
+				const longKey = "a".repeat(300);
+				const c = new Memcache({ hashLargeKey: cjsHashery });
+
+				expect(cjsHashery instanceof Hashery).toBe(false);
+				expect(c.hashLargeKey).toBe(true);
+				expect(c.hashery).toBe(cjsHashery);
+				expect(c.resolveKey(longKey)).toBe(cjsHashery.toHashSync(longKey));
+			});
 		});
 
 		it("gets should return values for all original keys when resolved keys collide", async () => {
@@ -1112,6 +1128,82 @@ describe("Memcache", () => {
 				await plain.delete(countWire);
 				await customClient.disconnect();
 				await plain.disconnect();
+			}
+		});
+
+		it("should measure multi-byte UTF-8 keys in bytes for resolveKey and validateKey", async () => {
+			const customClient = new Memcache({ hashLargeKey: true });
+			const plain = new Memcache();
+			const prefix = generateKey("utf8");
+			// 21 ASCII bytes, 76 euro signs (228 bytes), and 1 ASCII byte total 250 bytes.
+			const exact250Bytes = `${prefix}${"€".repeat(76)}a`;
+			// 21 ASCII bytes, 76 euro signs (228 bytes), and 1 2-byte character total 251 bytes.
+			const over250Bytes = `${prefix}${"€".repeat(76)}é`;
+			const wireKey = new Hashery().toHashSync(over250Bytes);
+			const value = generateValue();
+
+			expect(exact250Bytes.length).toBe(98);
+			expect(Buffer.byteLength(exact250Bytes)).toBe(250);
+			expect(over250Bytes.length).toBe(98);
+			expect(Buffer.byteLength(over250Bytes)).toBe(251);
+
+			expect(customClient.resolveKey(exact250Bytes)).toBe(exact250Bytes);
+			expect(customClient.resolveKey(over250Bytes)).toBe(wireKey);
+			expect(() => plain.validateKey(exact250Bytes)).not.toThrow();
+			expect(() => plain.validateKey(over250Bytes)).toThrow(
+				"Key length cannot exceed 250 bytes",
+			);
+
+			try {
+				expect(await customClient.set(exact250Bytes, value)).toBe(true);
+				expect(await customClient.get(exact250Bytes)).toBe(value);
+				expect(await customClient.set(over250Bytes, value)).toBe(true);
+				expect(await customClient.get(over250Bytes)).toBe(value);
+				expect(await plain.get(wireKey)).toBe(value);
+				await expect(plain.set(over250Bytes, value)).rejects.toThrow(
+					"Key length cannot exceed 250 bytes",
+				);
+			} finally {
+				await plain.delete(exact250Bytes);
+				await plain.delete(wireKey);
+				await customClient.disconnect();
+				await plain.disconnect();
+			}
+		});
+
+		it("should route getNodesByKey with the resolved key when hashLargeKey is true", async () => {
+			const cluster = new Memcache({
+				nodes: ["localhost:11211", "localhost:11212", "localhost:11213"],
+				hashLargeKey: true,
+			});
+			let longKey = "";
+			let wireKey = "";
+			for (let attempt = 0; attempt < 40; attempt++) {
+				longKey = `${generateKey("route")}${"r".repeat(256)}`;
+				wireKey = new Hashery().toHashSync(longKey);
+				if (
+					cluster.hash.getNodesByKey(longKey)[0].id !==
+					cluster.hash.getNodesByKey(wireKey)[0].id
+				) {
+					break;
+				}
+			}
+			expect(cluster.hash.getNodesByKey(longKey)[0].id).not.toBe(
+				cluster.hash.getNodesByKey(wireKey)[0].id,
+			);
+
+			const value = generateValue();
+			let direct: Memcache | undefined;
+
+			try {
+				expect(await cluster.set(longKey, value)).toBe(true);
+				const nodes = await cluster.getNodesByKey(longKey);
+				direct = new Memcache(nodes[0].id);
+				expect(await direct.get(wireKey)).toBe(value);
+			} finally {
+				await cluster.delete(longKey);
+				await direct?.disconnect();
+				await cluster.disconnect();
 			}
 		});
 	});

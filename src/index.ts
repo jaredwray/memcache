@@ -71,11 +71,23 @@ const LARGE_VALUE_BYTES = 64 * 1024;
  * fresh Hashery; passing a Hashery instance enables the feature and uses that
  * instance verbatim.
  */
+/**
+ * CJS and ESM load separate Hashery classes, so instanceof fails.
+ * Accept an object when it has toHashSync.
+ */
+function isHashery(value: unknown): value is Hashery {
+	return (
+		!!value &&
+		typeof value === "object" &&
+		typeof (value as { toHashSync?: unknown }).toHashSync === "function"
+	);
+}
+
 function resolveHashLargeKeyOption(value: boolean | Hashery | undefined): {
 	enabled: boolean;
 	hashery: Hashery;
 } {
-	if (value instanceof Hashery) return { enabled: true, hashery: value };
+	if (isHashery(value)) return { enabled: true, hashery: value };
 	return { enabled: value === true, hashery: new Hashery() };
 }
 
@@ -304,7 +316,7 @@ export class Memcache extends Hookified {
 	}
 
 	/**
-	 * Get the maximum allowed key size (in characters).
+	 * Get the maximum allowed key size in UTF-8 bytes.
 	 * @returns {number}
 	 * @default 250
 	 */
@@ -313,7 +325,7 @@ export class Memcache extends Hookified {
 	}
 
 	/**
-	 * Set the maximum allowed key size (in characters). Memcache protocol max is 250.
+	 * Set the maximum allowed key size in UTF-8 bytes. The memcache protocol limit is 250 bytes.
 	 * @param {number} value
 	 * @default 250
 	 */
@@ -325,7 +337,8 @@ export class Memcache extends Hookified {
 	}
 
 	/**
-	 * Whether keys exceeding `maxKeySize` are hashed with djb2 instead of throwing.
+	 * Return true if the client hashes keys larger than `maxKeySize` with `hashery`.
+	 * Return false if oversized keys throw an error.
 	 * @returns {boolean}
 	 * @default false
 	 */
@@ -767,7 +780,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const commandOptions = {
 			isMultiline: true,
 			requestedKeys: [resolvedKey],
@@ -967,7 +980,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, valueStr, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1014,7 +1027,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, value, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1054,7 +1067,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, valueStr, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1094,7 +1107,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, valueStr, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1126,7 +1139,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, valueStr, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1158,7 +1171,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.store(line, valueStr, bytes, nodes);
 		const success = allResultsEqual(results, "STORED");
 
@@ -1186,7 +1199,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.execute(`delete ${resolvedKey}`, nodes);
 		const success = allResultsEqual(results, "DELETED");
 
@@ -1218,7 +1231,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.execute(`incr ${resolvedKey} ${value}`, nodes);
 		const newValue = results.find((v) => typeof v === "number") as
 			| number
@@ -1252,7 +1265,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.execute(`decr ${resolvedKey} ${value}`, nodes);
 		const newValue = results.find((v) => typeof v === "number") as
 			| number
@@ -1284,7 +1297,7 @@ export class Memcache extends Hookified {
 
 		const nodes =
 			this.connectedNodesByKey(resolvedKey) ??
-			(await this.getNodesByKey(resolvedKey));
+			(await this.connectNodesByKey(resolvedKey, key));
 		const results = await this.execute(
 			`touch ${resolvedKey} ${sanitizedExptime}`,
 			nodes,
@@ -1426,6 +1439,7 @@ export class Memcache extends Hookified {
 	/**
 	 * Get the nodes for a given key using consistent hashing, with lazy connection.
 	 * This method will automatically connect to the nodes if they're not already connected.
+	 * When `hashLargeKey` is true, this method resolves the key before node lookup.
 	 * Returns an array to support replication strategies.
 	 * @param {string} key - The cache key
 	 * @returns {Promise<Array<MemcacheNode>>} The nodes responsible for this key
@@ -1434,22 +1448,7 @@ export class Memcache extends Hookified {
 	 * wait for it
 	 */
 	public async getNodesByKey(key: string): Promise<Array<MemcacheNode>> {
-		const nodes = this._hash.getNodesByKey(key);
-		if (nodes.length === 0) {
-			throw new Error(`No node available for key: ${key}`);
-		}
-
-		// Lazy connect if not connected. The commands only come here when a
-		// node isn't connected: connectedNodesByKey() covers the rest. A
-		// request waiting for the connection counts toward the node's
-		// maxPendingCommands
-		for (const node of nodes) {
-			if (!node.isConnected()) {
-				await node.connectForRequest();
-			}
-		}
-
-		return nodes;
+		return this.connectNodesByKey(this.resolveKey(key), key);
 	}
 
 	/**
@@ -1508,10 +1507,10 @@ export class Memcache extends Hookified {
 	}
 
 	/**
-	 * Resolves a key for transmission to the memcache server. When `hashLargeKey`
-	 * is true and the key length exceeds `maxKeySize`, the key is replaced with a
-	 * djb2 hex digest (via the `hashery` library) so it fits within the limit.
-	 * Otherwise the original key is returned unchanged.
+	 * Resolve a key for the memcache server.
+	 * If `hashLargeKey` is true and the UTF-8 byte length exceeds `maxKeySize`,
+	 * this method returns a digest from `hashery` (djb2 by default).
+	 * Otherwise, this method returns the original key.
 	 * @param {string} key - The original cache key
 	 * @returns {string} The key to send to memcache (possibly hashed)
 	 *
@@ -1523,7 +1522,7 @@ export class Memcache extends Hookified {
 	 * ```
 	 */
 	public resolveKey(key: string): string {
-		if (this._hashLargeKey && key.length > this._maxKeySize) {
+		if (this._hashLargeKey && this.exceedsMaxKeySize(key)) {
 			return this._hashery.toHashSync(key);
 		}
 		return key;
@@ -1532,7 +1531,7 @@ export class Memcache extends Hookified {
 	/**
 	 * Validates a Memcache key according to protocol requirements.
 	 * @param {string} key - The key to validate
-	 * @throws {Error} If the key is empty, exceeds `maxKeySize` characters, or contains invalid characters
+	 * @throws {Error} If the key is empty, exceeds `maxKeySize` characters or UTF-8 bytes, or contains invalid characters
 	 *
 	 * @example
 	 * ```typescript
@@ -1550,6 +1549,9 @@ export class Memcache extends Hookified {
 			throw new Error(
 				`Key length cannot exceed ${this._maxKeySize} characters`,
 			);
+		}
+		if (this.exceedsMaxKeySize(key)) {
+			throw new Error(`Key length cannot exceed ${this._maxKeySize} bytes`);
 		}
 		if (KEY_INVALID_CHARS.test(key)) {
 			throw new Error(
@@ -1634,9 +1636,47 @@ export class Memcache extends Hookified {
 	}
 
 	/**
+	 * Return true when the UTF-8 byte length of `key` exceeds `maxKeySize`.
+	 * Each UTF-16 code unit encodes to 1 to 3 UTF-8 bytes.
+	 * Check the length bounds before `Buffer.byteLength`.
+	 */
+	private exceedsMaxKeySize(key: string): boolean {
+		if (key.length > this._maxKeySize) {
+			return true;
+		}
+		if (key.length * 3 <= this._maxKeySize) {
+			return false;
+		}
+		return Buffer.byteLength(key) > this._maxKeySize;
+	}
+
+	/**
+	 * Look up nodes for a resolved key and connect each disconnected node.
+	 * Use `originalKey` in the error message when the cluster has no nodes.
+	 */
+	private async connectNodesByKey(
+		resolvedKey: string,
+		originalKey: string,
+	): Promise<Array<MemcacheNode>> {
+		const nodes = this._hash.getNodesByKey(resolvedKey);
+		if (nodes.length === 0) {
+			throw new Error(`No node available for key: ${originalKey}`);
+		}
+
+		// Single-key commands reach this path only when a node is not connected.
+		for (const node of nodes) {
+			if (!node.isConnected()) {
+				await node.connectForRequest();
+			}
+		}
+
+		return nodes;
+	}
+
+	/**
 	 * The nodes for a key when all of them are connected (the common case),
 	 * so a command goes out without an await first. Otherwise undefined: the
-	 * caller then awaits getNodesByKey(), which connects them.
+	 * caller then awaits connectNodesByKey(), which connects them.
 	 */
 	private connectedNodesByKey(key: string): MemcacheNode[] | undefined {
 		const nodes = this._hash.getNodesByKey(key);

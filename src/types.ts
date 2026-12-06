@@ -145,13 +145,13 @@ export interface MemcacheOptions {
 	lazyConnect?: boolean;
 
 	/**
-	 * The maximum allowed key size (in characters). Memcache protocol max is 250.
+	 * The maximum allowed key size in UTF-8 bytes. The memcache protocol limit is 250 bytes.
 	 * @default 250
 	 */
 	maxKeySize?: number;
 
 	/**
-	 * Controls hashing of keys whose length exceeds `maxKeySize`.
+	 * Controls hashing of keys whose UTF-8 byte length exceeds `maxKeySize`.
 	 * - `false` (default): oversized keys throw a validation error.
 	 * - `true`: oversized keys are deterministically hashed with a default
 	 *   `Hashery` instance (djb2 sync) before being sent to the server.
