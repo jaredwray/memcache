@@ -63,7 +63,7 @@
     "node": ">=22.19.0",
     "pnpm": ">=12"
   },
-  "packageManager": "pnpm@12.17.0+sha512.b8d223ebec04b580a89ed206daa71d1bccb6a1ee1d52efa95cc3b0db75271561df8f0d8e2c43add39c5ec08018af7a8a95108e7090f95a29f88727b7a40fd53d",
+  "packageManager": "pnpm@12.25.0+sha512.5ae84b4f20b22cdce716e887766b1bf019275115c85ea9bb668b788af35c100ce737d07ad427f1425a47c165ec8500c6635cfb68f9eeb71691dc885d4800ddf1",
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@faker-js/faker": "^10.6.0",
