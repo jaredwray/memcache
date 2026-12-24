@@ -1432,7 +1432,14 @@ pnpm benchmark
 
 # Contributing
 
-Please read our [Contributing Guidelines](./CONTRIBUTING.md) and also our [Code of Conduct](./CODE_OF_CONDUCT.md).
+[Open an issue](https://github.com/jaredwray/memcache/issues/new/choose) to report a bug, request a feature, or suggest a documentation change.
+For bugs, include the package version, a small example, and the expected and actual results.
+
+Only maintainers and trusted collaborators can open pull requests.
+[Read why Jared changed how he accepts open source contributions](https://jaredwray.com/blog/open-source-contributions).
+
+See the [contribution guide](https://github.com/jaredwray/memcache/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/jaredwray/memcache/blob/main/CODE_OF_CONDUCT.md).
+To report a vulnerability in private, follow the [security policy](https://github.com/jaredwray/memcache/blob/main/SECURITY.md).
 
 # License and Copyright
 
