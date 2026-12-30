@@ -17,3 +17,7 @@ overrides:
   # No parent release allows 8.23.0. This pin selects the fixed release.
   # ws 8.23.1 passes the 7-day gate.
   "miniflare>ws": "8.23.1"
+  # GHSA-wpgp-r9j3-rqqg. style-to-object pins inline-style-parser to 0.2.9.
+  # No parent release outside the 7-day gate allows 0.2.11.
+  # This pin selects the fixed release.
+  "style-to-object>inline-style-parser": "0.2.11"
